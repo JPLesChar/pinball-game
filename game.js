@@ -32,6 +32,8 @@
   let running = false;
   let gameOver = false;
   let ballLaunched = false;
+  let laneLaunchActive = false;
+  let laneExitStarted = false;
   let soundOn = false;
   let audioContext;
   let lastFrame = 0;
@@ -89,12 +91,16 @@
   function resetBall() {
     ball = { x: 680, y: 858, vx: 0, vy: 0, radius: 12, trail: [] };
     ballLaunched = false;
+    laneLaunchActive = false;
+    laneExitStarted = false;
   }
 
   function launchBall() {
     if (!running || gameOver || ballLaunched) return;
     ballLaunched = true;
-    ball.vy = -790;
+    laneLaunchActive = true;
+    laneExitStarted = false;
+    ball.vy = -1250;
     ball.vx = 0;
     message.classList.add("hidden");
     beep(180, 0.16, "triangle", 0.07);
@@ -204,6 +210,16 @@
         ball.x += ball.vx * step;
         ball.y += ball.vy * step;
         ball.vx *= 0.999;
+
+        // Keep the initial shot in the shooter lane until it clears the top-right rail.
+        if (laneLaunchActive) {
+          if (!laneExitStarted && ball.y <= 72) {
+            laneExitStarted = true;
+            ball.vx = -750;
+          }
+          if (laneExitStarted && ball.x <= 635) laneLaunchActive = false;
+          continue;
+        }
 
         if (ball.x < 73 + ball.radius) { ball.x = 73 + ball.radius; ball.vx = Math.abs(ball.vx) * .78; }
         if (ball.x > 647 - ball.radius && ball.y < 790) {
