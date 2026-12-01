@@ -1,4 +1,4 @@
-const CACHE_NAME = "neon-nights-v4";
+const CACHE_NAME = "neon-nights-v5";
 const APP_SHELL = [
   "./",
   "./index.html",
