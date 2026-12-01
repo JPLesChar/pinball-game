@@ -1,0 +1,18 @@
+{
+  "name": "Neon Nights — Classic Pinball",
+  "short_name": "Neon Nights",
+  "description": "A neon-soaked classic pinball game.",
+  "start_url": "/",
+  "display": "standalone",
+  "background_color": "#100d22",
+  "theme_color": "#100d22",
+  "orientation": "portrait",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
