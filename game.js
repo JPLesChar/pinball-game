@@ -206,27 +206,45 @@
       const steps = 3;
       const step = dt / steps;
       for (let i = 0; i < steps; i++) {
+        if (laneLaunchActive) {
+          if (!laneExitStarted) {
+            // Keep the shot vertical and centered between the shooter-lane rails.
+            ball.x = 680;
+            ball.vx = 0;
+            ball.vy += 660 * step;
+            ball.y += ball.vy * step;
+            if (ball.y <= 72) {
+              // Clear the top rail before curving left and down onto the playfield.
+              ball.y = 72;
+              laneExitStarted = true;
+              ball.vx = -430;
+              ball.vy = 360;
+            }
+          } else {
+            // Ignore table collisions while the ball rounds the lane exit.
+            ball.x -= 430 * step;
+            ball.y += 360 * step;
+            if (ball.x <= 635) {
+              laneLaunchActive = false;
+              ball.vx = -260;
+              ball.vy = 360;
+            }
+          }
+          continue;
+        }
+
         ball.vy += 660 * step;
         ball.x += ball.vx * step;
         ball.y += ball.vy * step;
         ball.vx *= 0.999;
-
-        // Keep the initial shot in the shooter lane until it clears the top-right rail.
-        if (laneLaunchActive) {
-          if (!laneExitStarted && ball.y <= 72) {
-            laneExitStarted = true;
-            ball.vx = -750;
-          }
-          if (laneExitStarted && ball.x <= 635) laneLaunchActive = false;
-          continue;
-        }
 
         if (ball.x < 73 + ball.radius) { ball.x = 73 + ball.radius; ball.vx = Math.abs(ball.vx) * .78; }
         if (ball.x > 647 - ball.radius && ball.y < 790) {
           ball.x = 647 - ball.radius;
           ball.vx = -Math.max(220, Math.abs(ball.vx) * .78);
         }
-        if (ball.y < 86 + ball.radius) { ball.y = 86 + ball.radius; ball.vy = Math.abs(ball.vy) * .78; }
+        // The top rail only spans the playfield, not the open shooter-lane entrance.
+        if (ball.y < 86 + ball.radius && ball.x <= 639) { ball.y = 86 + ball.radius; ball.vy = Math.abs(ball.vy) * .78; }
 
         for (const bumper of bumpers) resolveBumper(bumper);
         collideSegment(75, 655, 170, 735);
