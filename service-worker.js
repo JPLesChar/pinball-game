@@ -1,12 +1,12 @@
-const CACHE_NAME = "neon-nights-v2";
+const CACHE_NAME = "neon-nights-v3";
 const APP_SHELL = [
-  "/",
-  "/index.html",
-  "/style.css",
-  "/game.js",
-  "/manifest.webmanifest",
-  "/icon.svg"
-];
+  "./",
+  "./index.html",
+  "./style.css",
+  "./game.js",
+  "./manifest.webmanifest",
+  "./icon.svg"
+].map((path) => new URL(path, self.location.href).toString());
 
 self.addEventListener("install", (event) => {
   event.waitUntil(caches.open(CACHE_NAME).then((cache) => cache.addAll(APP_SHELL)));
