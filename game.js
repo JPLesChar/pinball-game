@@ -11,6 +11,7 @@
   const messageCopy = document.querySelector("#message-copy");
   const playButton = document.querySelector("#play-button");
   const soundButton = document.querySelector("#sound-toggle");
+  const launchButton = document.querySelector("#launch-button");
   const width = canvas.width;
   const height = canvas.height;
   const bumpers = [
@@ -36,7 +37,7 @@
   let lastFrame = 0;
   let elapsed = 0;
   let shake = 0;
-  let ball = { x: 660, y: 858, vx: 0, vy: 0, radius: 12, trail: [] };
+  let ball = { x: 680, y: 858, vx: 0, vy: 0, radius: 12, trail: [] };
   let particles = [];
   let popups = [];
   let lights = 0;
@@ -86,7 +87,7 @@
   }
 
   function resetBall() {
-    ball = { x: 660, y: 858, vx: 0, vy: 0, radius: 12, trail: [] };
+    ball = { x: 680, y: 858, vx: 0, vy: 0, radius: 12, trail: [] };
     ballLaunched = false;
   }
 
@@ -94,7 +95,8 @@
     if (!running || gameOver || ballLaunched) return;
     ballLaunched = true;
     ball.vy = -790;
-    ball.vx = -35;
+    ball.vx = 0;
+    message.classList.add("hidden");
     beep(180, 0.16, "triangle", 0.07);
   }
 
@@ -204,7 +206,10 @@
         ball.vx *= 0.999;
 
         if (ball.x < 73 + ball.radius) { ball.x = 73 + ball.radius; ball.vx = Math.abs(ball.vx) * .78; }
-        if (ball.x > 647 - ball.radius && ball.y < 790) { ball.x = 647 - ball.radius; ball.vx = -Math.abs(ball.vx) * .78; }
+        if (ball.x > 647 - ball.radius && ball.y < 790) {
+          ball.x = 647 - ball.radius;
+          ball.vx = -Math.max(220, Math.abs(ball.vx) * .78);
+        }
         if (ball.y < 86 + ball.radius) { ball.y = 86 + ball.radius; ball.vy = Math.abs(ball.vy) * .78; }
 
         for (const bumper of bumpers) resolveBumper(bumper);
@@ -236,6 +241,7 @@
       if (ball.trail.length > 8) ball.trail.shift();
     } else if (running && !ballLaunched) {
       ball.y = 858 + Math.sin(elapsed * 3) * 2;
+      ball.x = 680;
     }
 
     particles = particles.filter((particle) => {
@@ -523,10 +529,11 @@
     message.classList.add("hidden");
     if (ballLaunched) launchBall();
   });
-  document.querySelector("#launch-button").addEventListener("pointerdown", (event) => {
+  launchButton.addEventListener("pointerdown", (event) => {
     event.preventDefault();
     launchBall();
   });
+  launchButton.addEventListener("click", launchBall);
   bindHoldButton(document.querySelector("#left-flipper"), "left");
   bindHoldButton(document.querySelector("#right-flipper"), "right");
 
