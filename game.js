@@ -100,8 +100,9 @@
     ballLaunched = true;
     laneLaunchActive = true;
     laneExitStarted = false;
-    ball.vy = -1250;
+    ball.x = 680;
     ball.vx = 0;
+    ball.vy = -1250;
     message.classList.add("hidden");
     beep(180, 0.16, "triangle", 0.07);
   }
@@ -207,27 +208,24 @@
       const step = dt / steps;
       for (let i = 0; i < steps; i++) {
         if (laneLaunchActive) {
+          // Treat the launch as a guided shot: no gravity or collision response in the narrow lane.
           if (!laneExitStarted) {
-            // Keep the shot vertical and centered between the shooter-lane rails.
             ball.x = 680;
             ball.vx = 0;
-            ball.vy += 660 * step;
-            ball.y += ball.vy * step;
+            ball.y -= 1250 * step;
             if (ball.y <= 72) {
-              // Clear the top rail before curving left and down onto the playfield.
               ball.y = 72;
               laneExitStarted = true;
-              ball.vx = -430;
-              ball.vy = 360;
             }
           } else {
-            // Ignore table collisions while the ball rounds the lane exit.
-            ball.x -= 430 * step;
-            ball.y += 360 * step;
+            // Cross above the top rail before dropping into the table, avoiding the rail endpoint.
+            ball.x -= 420 * step;
+            ball.y = 72;
             if (ball.x <= 635) {
+              ball.x = 635;
               laneLaunchActive = false;
-              ball.vx = -260;
-              ball.vy = 360;
+              ball.vx = -180;
+              ball.vy = 120;
             }
           }
           continue;
@@ -243,8 +241,11 @@
           ball.x = 647 - ball.radius;
           ball.vx = -Math.max(220, Math.abs(ball.vx) * .78);
         }
-        // The top rail only spans the playfield, not the open shooter-lane entrance.
-        if (ball.y < 86 + ball.radius && ball.x <= 639) { ball.y = 86 + ball.radius; ball.vy = Math.abs(ball.vy) * .78; }
+        // The top rail blocks upward shots from inside the table, but allows the launch to enter from above.
+        if (ball.y < 86 + ball.radius && ball.x <= 639 && ball.vy < 0) {
+          ball.y = 86 + ball.radius;
+          ball.vy = Math.abs(ball.vy) * .78;
+        }
 
         for (const bumper of bumpers) resolveBumper(bumper);
         collideSegment(75, 655, 170, 735);
