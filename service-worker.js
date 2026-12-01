@@ -1,9 +1,10 @@
-const CACHE_NAME = "neon-nights-v3";
+const CACHE_NAME = "neon-nights-v4";
 const APP_SHELL = [
   "./",
   "./index.html",
   "./style.css",
   "./game.js",
+  "./audio.js",
   "./manifest.webmanifest",
   "./icon.svg"
 ].map((path) => new URL(path, self.location.href).toString());
