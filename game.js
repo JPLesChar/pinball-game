@@ -252,8 +252,6 @@
         collideSegment(645, 655, 550, 735);
         collideSegment(168, 735, 228, 790);
         collideSegment(552, 735, 492, 790);
-        collideSegment(554, 630, 627, 670);
-        collideSegment(166, 630, 92, 672);
 
         for (const flipper of flippers) {
           const endX = flipper.x + Math.cos(flipper.angle) * flipper.length;
@@ -438,8 +436,7 @@
   function drawRails() {
     const rails = [
       [75, 655, 170, 735], [645, 655, 550, 735],
-      [168, 735, 228, 790], [552, 735, 492, 790],
-      [554, 630, 627, 670], [166, 630, 92, 672]
+      [168, 735, 228, 790], [552, 735, 492, 790]
     ];
     rails.forEach(([ax, ay, bx, by], i) => {
       ctx.strokeStyle = i < 4 ? "rgba(255,79,184,.86)" : "rgba(81,246,237,.62)";
