@@ -1273,7 +1273,7 @@
 
     if (
       event.key === "ArrowRight" ||
-      event.key.toLoweredCase() === "d"
+      event.key.toLowerCase() === "d"
     ) {
       setFlipper("right", false);
     }
