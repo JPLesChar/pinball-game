@@ -34,7 +34,7 @@
   let ballLaunched = false;
   let laneLaunchActive = false;
   let laneExitStarted = false;
-  let soundOn = false;
+  let soundOn = true;
   let audioContext;
   let lastFrame = 0;
   let elapsed = 0;
@@ -200,7 +200,7 @@
     flippers.forEach((flipper) => {
       flipper.active = flipper.side === "left" ? keys.left : keys.right;
       const target = flipper.active ? flipper.activeAngle : (flipper.side === "left" ? -0.18 : Math.PI + 0.18);
-      flipper.angle += (target - flipper.angle) * Math.min(1, dt * 20);
+      flipper.angle += (target - flipper.angle) * Math.min(1, dt * 30);
     });
 
     if (running && ballLaunched) {
@@ -208,7 +208,6 @@
       const step = dt / steps;
       for (let i = 0; i < steps; i++) {
         if (laneLaunchActive) {
-          // Treat the launch as a guided shot: no gravity or collision response in the narrow lane.
           if (!laneExitStarted) {
             ball.x = 680;
             ball.vx = 0;
@@ -218,7 +217,6 @@
               laneExitStarted = true;
             }
           } else {
-            // Cross above the top rail before dropping into the table, avoiding the rail endpoint.
             ball.x -= 420 * step;
             ball.y = 72;
             if (ball.x <= 635) {
@@ -241,7 +239,6 @@
           ball.x = 647 - ball.radius;
           ball.vx = -Math.max(220, Math.abs(ball.vx) * .78);
         }
-        // The top rail blocks upward shots from inside the table, but allows the launch to enter from above.
         if (ball.y < 86 + ball.radius && ball.x <= 639 && ball.vy < 0) {
           ball.y = 86 + ball.radius;
           ball.vy = Math.abs(ball.vy) * .78;
@@ -257,8 +254,8 @@
           const endX = flipper.x + Math.cos(flipper.angle) * flipper.length;
           const endY = flipper.y + Math.sin(flipper.angle) * flipper.length;
           if (collideSegment(flipper.x, flipper.y, endX, endY, flipper.active ? 1.08 : .82) && flipper.active) {
-            ball.vy -= 190;
-            ball.vx += flipper.side === "left" ? 65 : -65;
+            ball.vy -= 430;
+            ball.vx += flipper.side === "left" ? 165 : -165;
             updateScore(10);
           }
         }
