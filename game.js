@@ -34,7 +34,7 @@
   let ballLaunched = false;
   let laneLaunchActive = false;
   let laneExitStarted = false;
-  let soundOn = false;
+  let soundOn = true;
   let audioContext;
   let lastFrame = 0;
   let elapsed = 0;
