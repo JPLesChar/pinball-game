@@ -1,0 +1,187 @@
+(() => {
+  "use strict";
+
+  const table = document.querySelector(".table-wrap");
+  const gameCanvas = document.querySelector("#game");
+  if (!table || !gameCanvas) return;
+
+  const overlay = document.createElement("canvas");
+  overlay.width = gameCanvas.width;
+  overlay.height = gameCanvas.height;
+  overlay.setAttribute("aria-hidden", "true");
+  Object.assign(overlay.style, {
+    position: "absolute",
+    inset: "0",
+    width: "100%",
+    height: "100%",
+    pointerEvents: "none"
+  });
+  table.insertBefore(overlay, table.querySelector(".table-message"));
+
+  const ctx = overlay.getContext("2d");
+  const gameContext = gameCanvas.getContext("2d");
+  const originalArc = gameContext.arc.bind(gameContext);
+  const targets = [
+    { x: 150, y: 510, width: 76, height: 18, color: "#51f6ed", hit: false },
+    { x: 570, y: 510, width: 76, height: 18, color: "#ff4fb8", hit: false }
+  ];
+  const bonusBalls = [];
+  const held = { left: false, right: false };
+  const flippers = [
+    { x: 276, y: 813, length: 126, side: "left", angle: -0.18, rest: -0.18, active: -0.88 },
+    { x: 444, y: 813, length: 126, side: "right", angle: Math.PI + 0.18, rest: Math.PI + 0.18, active: Math.PI + 0.88 }
+  ];
+
+  let playerBall = null;
+  let lastTime = 0;
+  let pairFlashUntil = 0;
+  let locked = false;
+
+  gameContext.arc = function (x, y, radius, ...rest) {
+    // The main ball is drawn at the fixed 12px canvas radius; trails are smaller.
+    if (radius === 12) playerBall = { x, y, radius };
+    return originalArc(x, y, radius, ...rest);
+  };
+
+  function launchBonusBall() {
+    bonusBalls.push({ x: 360, y: 745, vx: (Math.random() < 0.5 ? -1 : 1) * 210, vy: -690, radius: 12 });
+  }
+
+  function distanceToSegment(px, py, ax, ay, bx, by) {
+    const dx = bx - ax;
+    const dy = by - ay;
+    const t = Math.max(0, Math.min(1, ((px - ax) * dx + (py - ay) * dy) / (dx * dx + dy * dy)));
+    return Math.hypot(px - (ax + t * dx), py - (ay + t * dy));
+  }
+
+  function update(dt, now) {
+    flippers.forEach((flipper) => {
+      const target = held[flipper.side] ? flipper.active : flipper.rest;
+      flipper.angle += (target - flipper.angle) * Math.min(1, dt * 30);
+    });
+
+    if (playerBall && !locked) {
+      targets.forEach((target) => {
+        if (target.hit) return;
+        const nearestX = Math.max(target.x - target.width / 2, Math.min(playerBall.x, target.x + target.width / 2));
+        const nearestY = Math.max(target.y - target.height / 2, Math.min(playerBall.y, target.y + target.height / 2));
+        if (Math.hypot(playerBall.x - nearestX, playerBall.y - nearestY) <= playerBall.radius) {
+          target.hit = true;
+        }
+      });
+
+      if (targets.every((target) => target.hit)) {
+        locked = true;
+        pairFlashUntil = now + 650;
+        launchBonusBall();
+        window.setTimeout(() => {
+          targets.forEach((target) => { target.hit = false; });
+          locked = false;
+        }, 700);
+      }
+    }
+
+    const gravity = 660;
+    bonusBalls.forEach((ball) => {
+      ball.vy += gravity * dt;
+      ball.x += ball.vx * dt;
+      ball.y += ball.vy * dt;
+
+      if (ball.x - ball.radius < 82) {
+        ball.x = 82 + ball.radius;
+        ball.vx = Math.abs(ball.vx) * 0.78;
+      } else if (ball.x + ball.radius > 638) {
+        ball.x = 638 - ball.radius;
+        ball.vx = -Math.abs(ball.vx) * 0.78;
+      }
+      if (ball.y - ball.radius < 96) {
+        ball.y = 96 + ball.radius;
+        ball.vy = Math.abs(ball.vy) * 0.78;
+      }
+
+      for (const flipper of flippers) {
+        const endX = flipper.x + Math.cos(flipper.angle) * flipper.length;
+        const endY = flipper.y + Math.sin(flipper.angle) * flipper.length;
+        const distance = distanceToSegment(ball.x, ball.y, flipper.x, flipper.y, endX, endY);
+        if (distance < ball.radius + 9 && ball.vy > 0) {
+          ball.vy = held[flipper.side] ? -850 : -Math.max(260, Math.abs(ball.vy) * 0.72);
+          ball.vx += flipper.side === "left" ? 110 : -110;
+          ball.y -= 5;
+        }
+      }
+    });
+
+    for (let i = bonusBalls.length - 1; i >= 0; i--) {
+      if (bonusBalls[i].y > gameCanvas.height + bonusBalls[i].radius) bonusBalls.splice(i, 1);
+    }
+  }
+
+  function drawTarget(target, now) {
+    const pairFlash = now < pairFlashUntil;
+    const color = pairFlash ? "#ffd166" : target.hit ? "#a8ff60" : target.color;
+    const x = target.x - target.width / 2;
+    const y = target.y - target.height / 2;
+    ctx.save();
+    ctx.shadowColor = color;
+    ctx.shadowBlur = target.hit || pairFlash ? 22 : 12;
+    const gradient = ctx.createLinearGradient(x, y, x, y + target.height);
+    gradient.addColorStop(0, "#fff");
+    gradient.addColorStop(0.25, color);
+    gradient.addColorStop(1, "#241638");
+    ctx.fillStyle = gradient;
+    ctx.beginPath();
+    ctx.roundRect(x, y, target.width, target.height, 5);
+    ctx.fill();
+    ctx.lineWidth = 2;
+    ctx.strokeStyle = color;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawBonusBall(ball) {
+    const gradient = ctx.createRadialGradient(ball.x - 4, ball.y - 5, 1, ball.x, ball.y, ball.radius);
+    gradient.addColorStop(0, "#fff");
+    gradient.addColorStop(0.38, "#e5ffff");
+    gradient.addColorStop(1, "#75c9e8");
+    ctx.save();
+    ctx.fillStyle = gradient;
+    ctx.shadowColor = "#a7ffff";
+    ctx.shadowBlur = 17;
+    ctx.beginPath();
+    ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function frame(timestamp) {
+    const now = timestamp || performance.now();
+    const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.04) : 0;
+    lastTime = now;
+    update(dt, now);
+    ctx.clearRect(0, 0, overlay.width, overlay.height);
+    targets.forEach((target) => drawTarget(target, now));
+    bonusBalls.forEach(drawBonusBall);
+    requestAnimationFrame(frame);
+  }
+
+  document.addEventListener("keydown", (event) => {
+    if (event.repeat) return;
+    if (event.key === "ArrowLeft" || event.key.toLowerCase() === "a") held.left = true;
+    if (event.key === "ArrowRight" || event.key.toLowerCase() === "d") held.right = true;
+  });
+  document.addEventListener("keyup", (event) => {
+    if (event.key === "ArrowLeft" || event.key.toLowerCase() === "a") held.left = false;
+    if (event.key === "ArrowRight" || event.key.toLowerCase() === "d") held.right = false;
+  });
+  window.addEventListener("blur", () => { held.left = false; held.right = false; });
+
+  ["left-flipper", "right-flipper"].forEach((id, index) => {
+    const button = document.querySelector(`#${id}`);
+    button?.addEventListener("pointerdown", () => { held[index === 0 ? "left" : "right"] = true; });
+    ["pointerup", "pointercancel", "lostpointercapture"].forEach((type) => {
+      button?.addEventListener(type, () => { held[index === 0 ? "left" : "right"] = false; });
+    });
+  });
+
+  requestAnimationFrame(frame);
+})();

@@ -25,24 +25,12 @@
 
       <section class="machine" aria-label="Pinball game">
         <div class="scoreboard" aria-live="polite">
-          <div class="score-cell">
-            <span class="score-label">SCORE</span>
-            <strong id="score">000000</strong>
-          </div>
-          <div class="score-cell high-score">
-            <span class="score-label">HIGH SCORE</span>
-            <strong id="high-score">000000</strong>
-          </div>
-          <div class="score-cell lives-cell">
-            <span class="score-label">BALLS</span>
-            <strong id="lives">● ● ●</strong>
-          </div>
+          <div class="score-cell"><span class="score-label">SCORE</span><strong id="score">000000</strong></div>
+          <div class="score-cell high-score"><span class="score-label">HIGH SCORE</span><strong id="high-score">000000</strong></div>
+          <div class="score-cell lives-cell"><span class="score-label">BALLS</span><strong id="lives">● ● ●</strong></div>
         </div>
-
         <div class="table-wrap">
-          <canvas id="game" width="720" height="1000" aria-label="Pinball table. Use the left and right arrow keys or the flipper buttons to play.">
-            Your browser does not support canvas.
-          </canvas>
+          <canvas id="game" width="720" height="1000" aria-label="Pinball table. Use the left and right arrow keys or the flipper buttons to play.">Your browser does not support canvas.</canvas>
           <div class="table-message" id="table-message">
             <span class="message-eyebrow">READY PLAYER ONE?</span>
             <strong id="message-title">LIGHT IT UP</strong>
@@ -50,26 +38,16 @@
             <button id="play-button" type="button">START GAME <span aria-hidden="true">→</span></button>
           </div>
         </div>
-
         <div class="controls">
-          <button class="flipper flipper-left" id="left-flipper" type="button" aria-label="Left flipper">
-            <span>◀</span><strong>LEFT FLIPPER</strong><kbd>← / A</kbd>
-          </button>
-          <button class="launch-button" id="launch-button" type="button" aria-label="Launch ball">
-            <span class="launch-icon">↟</span><strong>LAUNCH</strong><kbd>SPACE</kbd>
-          </button>
-          <button class="flipper flipper-right" id="right-flipper" type="button" aria-label="Right flipper">
-            <kbd> D / →</kbd><strong>RIGHT FLIPPER</strong><span>▶</span>
-          </button>
+          <button class="flipper flipper-left" id="left-flipper" type="button" aria-label="Left flipper"><span>◀</span><strong>LEFT FLIPPER</strong><kbd>← / A</kbd></button>
+          <button class="launch-button" id="launch-button" type="button" aria-label="Launch ball"><span class="launch-icon">↟</span><strong>LAUNCH</strong><kbd>SPACE</kbd></button>
+          <button class="flipper flipper-right" id="right-flipper" type="button" aria-label="Right flipper"><kbd> D / →</kbd><strong>RIGHT FLIPPER</strong><span>▶</span></button>
         </div>
       </section>
-
-      <footer class="footer">
-        <p>ARROWS OR <kbd>A</kbd><kbd>D</kbd> TO FLIP <span class="footer-dot">✦</span> KEEP THE BALL ALIVE</p>
-        <span class="footer-mark">INSERT COIN · PRESS START</span>
-      </footer>
+      <footer class="footer"><p>ARROWS OR <kbd>A</kbd><kbd>D</kbd> TO FLIP <span class="footer-dot">✦</span> KEEP THE BALL ALIVE</p><span class="footer-mark">INSERT COIN · PRESS START</span></footer>
     </main>
     <script src="./audio.js" defer></script>
+    <script src="./targets.js" defer></script>
     <script src="./game.js" defer></script>
   </body>
 </html>
