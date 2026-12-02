@@ -19,6 +19,21 @@
     { x: 465, y: 280, radius: 48, color: "#54f4e8", points: 100 },
     { x: 360, y: 445, radius: 53, color: "#ffd166", points: 250 }
   ];
+
+  const targets = [
+    { x: 170, y: 540, width: 22, height: 54, points: 500, active: true },
+    { x: 360, y: 585, width: 22, height: 54, points: 500, active: true },
+    { x: 550, y: 540, width: 22, height: 54, points: 500, active: true }
+  ];
+
+  const jackpot = {
+    x: 360,
+    y: 135,
+    radius: 20,
+    points: 5000,
+    active: true
+  };
+
   const keys = { left: false, right: false };
   const flippers = [
     { x: 276, y: 813, length: 126, side: "left", angle: -0.18, activeAngle: -0.88, active: false },
@@ -168,6 +183,203 @@
     addBurst(bumper.x, bumper.y, bumper.color, 15);
     shake = 4;
   }
+
+  function resolveTargets() {
+
+    targets.forEach(target => {
+
+      if (!target.active) return;
+
+      const hit =
+        ball.x + ball.radius > target.x - target.width / 2 &&
+        ball.x - ball.radius < target.x + target.width / 2 &&
+        ball.y + ball.radius > target.y - target.height / 2 &&
+        ball.y - ball.radius < target.y + target.height / 2;
+
+      if (!hit) return;
+
+      target.active = false;
+
+      updateScore(
+        target.points,
+        target.x,
+        target.y
+      );
+
+      addBurst(
+        target.x,
+        target.y,
+        "#51f6ed",
+        25
+      );
+
+      shake = 8;
+
+      ball.vy *= -1;
+
+      beep(
+        950,
+        0.15,
+        "square",
+        0.07
+      );
+
+      checkTargetBank();
+    });
+  }
+
+  function checkTargetBank() {
+
+    const complete =
+      targets.every(
+        target => !target.active
+      );
+
+    if (!complete) return;
+
+    updateScore(
+      2000,
+      360,
+      250
+    );
+
+    popups.push({
+      x: 360,
+      y: 250,
+      text: "BONUS BANK!",
+      life: 2
+    });
+
+    targets.forEach(target => {
+      target.active = true;
+    });
+
+    addBurst(
+      360,
+      250,
+      "#ffd166",
+      45
+    );
+
+    shake = 14;
+
+    beep(
+      1200,
+      0.35,
+      "triangle",
+      0.08
+    );
+  }
+
+  function resolveJackpot() {
+
+    if (!jackpot.active) return;
+
+    const distance = Math.hypot(
+      ball.x - jackpot.x,
+      ball.y - jackpot.y
+    );
+
+    if (
+      distance >
+      ball.radius + jackpot.radius
+    ) return;
+
+    jackpot.active = false;
+
+    updateScore(
+      jackpot.points,
+      jackpot.x,
+      jackpot.y
+    );
+
+    popups.push({
+      x: jackpot.x,
+      y: jackpot.y + 40,
+      text: "JACKPOT!",
+      life: 2
+    });
+
+    addBurst(
+      jackpot.x,
+      jackpot.y,
+      "#ffd166",
+      60
+    );
+
+    shake = 18;
+
+    beep(
+      1500,
+      0.5,
+      "triangle",
+      0.12
+    );
+
+    window.setTimeout(() => {
+      jackpot.active = true;
+    }, 15000);
+  }
+
+  for (const bumper of bumpers)
+    resolveBumper(bumper);
+
+  resolveTargets();
+  resolveJackpot();
+
+  function drawTargets() {
+
+    targets.forEach(target => {
+
+      if (!target.active) return;
+
+      ctx.shadowColor = "#51f6ed";
+      ctx.shadowBlur = 20;
+
+      ctx.fillStyle = "#51f6ed";
+
+      ctx.fillRect(
+        target.x - target.width / 2,
+        target.y - target.height / 2,
+        target.width,
+        target.height
+      );
+
+      ctx.shadowBlur = 0;
+    });
+  }
+
+  function drawJackpot() {
+
+    if (!jackpot.active) return;
+
+    ctx.shadowColor = "#ffd166";
+    ctx.shadowBlur = 25;
+
+    ctx.fillStyle = "#ffd166";
+
+    ctx.beginPath();
+    ctx.arc(
+      jackpot.x,
+      jackpot.y,
+      jackpot.radius,
+      0,
+      Math.PI * 2
+    );
+    ctx.fill();
+
+    ctx.shadowBlur = 0;
+
+    drawText(
+      "★",
+      jackpot.x,
+      jackpot.y,
+      14,
+      "#201438",
+      "700"
+    );
+  }
+
 
   function collideSegment(ax, ay, bx, by, restitution = .82) {
     const dx = bx - ax;
