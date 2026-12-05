@@ -74,20 +74,6 @@
     });
   }
 
-  // Once a ball is stored, suppress game.js keyboard and pointer handlers too.
-  document.addEventListener("keydown", (event) => {
-    if (hasHeldBall() && ["ArrowLeft", "ArrowRight", "a", "d"].includes(event.key)) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    }
-  }, true);
-  document.addEventListener("pointerdown", (event) => {
-    if (hasHeldBall() && flipperButtons.some((button) => button === event.target || button.contains(event.target))) {
-      event.preventDefault();
-      event.stopImmediatePropagation();
-    }
-  }, true);
-
   function releaseHeldBalls() {
     ballHolders.forEach((holder) => {
       if (!holder.ball) return;
@@ -157,7 +143,7 @@
     ball.y = holder.y;
     ball.vx = 0;
     ball.vy = 0;
-    clearFlipperInputs();
+    // Keep the main flipper input and mechanisms available while a ball is stored.
     holdersLocked = ballHolders.every((candidate) => candidate.ball !== null);
     return true;
   }
@@ -189,7 +175,7 @@
   }
 
   function update(dt, now) {
-    const flippersDisabled = hasHeldBall() || gameOverMode;
+    const flippersDisabled = gameOverMode;
     if (flippersDisabled) clearFlipperInputs();
     flippers.forEach((flipper) => {
       const target = !flippersDisabled && held[flipper.side] ? flipper.active : flipper.rest;
@@ -260,8 +246,8 @@
             }
           }
         }
-        tryHoldBall(ball);
       }
+      tryHoldBall(ball);
     });
 
     for (let i = bonusBalls.length - 1; i >= 0; i--) {
@@ -358,7 +344,7 @@
   }
 
   document.addEventListener("keydown", (event) => {
-    if (event.repeat || gameOverMode || hasHeldBall()) return;
+    if (event.repeat || gameOverMode) return;
     if (event.key === "ArrowLeft" || event.key.toLowerCase() === "a") held.left = true;
     if (event.key === "ArrowRight" || event.key.toLowerCase() === "d") held.right = true;
   });
@@ -371,7 +357,7 @@
   ["left-flipper", "right-flipper"].forEach((id, index) => {
     const button = document.querySelector(`#${id}`);
     button?.addEventListener("pointerdown", () => {
-      if (!gameOverMode && !hasHeldBall()) held[index === 0 ? "left" : "right"] = true;
+      if (!gameOverMode) held[index === 0 ? "left" : "right"] = true;
     });
     ["pointerup", "pointercancel", "lostpointercapture"].forEach((type) => {
       button?.addEventListener(type, () => { held[index === 0 ? "left" : "right"] = false; });
