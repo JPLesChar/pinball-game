@@ -31,8 +31,6 @@
     { x: 276, y: 813, length: 126, side: "left", angle: -0.18, rest: -0.18, active: -0.88 },
     { x: 444, y: 813, length: 126, side: "right", angle: Math.PI + 0.18, rest: Math.PI + 0.18, active: Math.PI + 0.88 }
   ];
-  // These are the lower pink rail sections. They become player-controlled flippers
-  // for 15 seconds each time the bonus (second) ball is launched.
   const bonusFlippers = [
     { x: 228, y: 790, length: 85, side: "left", angle: -2.40, rest: -2.40, active: -1.55 },
     { x: 492, y: 790, length: 85, side: "right", angle: -0.74, rest: -0.74, active: -1.59 }
@@ -214,8 +212,28 @@
     update(dt, now);
     ctx.clearRect(0, 0, overlay.width, overlay.height);
     targets.forEach((target) => drawTarget(target, now));
+
     const bonusFlippersActive = now < bonusFlippersUntil;
     if (bonusFlippersActive) {
+      // Cover the pink rail ends beneath the active lower flippers so they vanish
+      // while the bonus flippers are available.
+      ctx.save();
+      ctx.fillStyle = "#241442";
+      ctx.beginPath();
+      ctx.moveTo(168, 735);
+      ctx.lineTo(228, 790);
+      ctx.lineTo(219, 786);
+      ctx.lineTo(164, 728);
+      ctx.closePath();
+      ctx.fill();
+      ctx.beginPath();
+      ctx.moveTo(552, 735);
+      ctx.lineTo(492, 790);
+      ctx.lineTo(501, 786);
+      ctx.lineTo(556, 728);
+      ctx.closePath();
+      ctx.fill();
+      ctx.restore();
       bonusFlippers.forEach((flipper) => drawBonusFlipper(flipper, held[flipper.side]));
     }
     bonusBalls.forEach(drawBonusBall);
