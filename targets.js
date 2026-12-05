@@ -35,12 +35,17 @@
     { x: 228, y: 790, length: 85, side: "left", angle: -2.40, rest: -2.40, active: -1.55 },
     { x: 492, y: 790, length: 85, side: "right", angle: -0.74, rest: -0.74, active: -1.59 }
   ];
+  const ballHolders = [
+    { x: 120, y: 125, ball: null, side: "left" },
+    { x: 600, y: 125, ball: null, side: "right" }
+  ];
 
   let playerBall = null;
   let lastTime = 0;
   let pairFlashUntil = 0;
   let bonusFlippersEnabled = false;
   let locked = false;
+  let holdersLocked = false;
 
   gameContext.arc = function (x, y, radius, ...rest) {
     // The main ball is drawn at the fixed 12px canvas radius; trails are smaller.
@@ -48,9 +53,63 @@
     return originalArc(x, y, radius, ...rest);
   };
 
+  function holderFor(ball) {
+    return ballHolders.find((holder) => holder.ball === ball);
+  }
+
+  function releaseHeldBalls() {
+    ballHolders.forEach((holder) => {
+      if (!holder.ball) return;
+      const ball = holder.ball;
+      ball.x = holder.x;
+      ball.y = holder.y + ball.radius + 3;
+      ball.vx = holder.side === "left" ? -190 : 190;
+      ball.vy = 260;
+      holder.ball = null;
+    });
+    holdersLocked = false;
+  }
+
+  function tryHoldBall(ball) {
+    if (holdersLocked || holderFor(ball)) return Boolean(holderFor(ball));
+
+    const holder = ballHolders.find((candidate) => !candidate.ball &&
+      Math.hypot(ball.x - candidate.x, ball.y - candidate.y) <= ball.radius + 20);
+    if (!holder) return false;
+
+    holder.ball = ball;
+    ball.x = holder.x;
+    ball.y = holder.y;
+    ball.vx = 0;
+    ball.vy = 0;
+    if (ballHolders.every((candidate) => candidate.ball)) holdersLocked = true;
+    return true;
+  }
+
+  function isHeldBall(ball) {
+    const holder = holderFor(ball);
+    if (!holder) return false;
+    ball.x = holder.x;
+    ball.y = holder.y;
+    ball.vx = 0;
+    ball.vy = 0;
+    return true;
+  }
+
+  // game.js calls these hooks so the main ball and overlay bonus balls share holders.
+  window.pinballBallHolders = {
+    isHeld: isHeldBall,
+    tryHold: tryHoldBall,
+    notifyBallSpawn() {
+      if (holdersLocked) releaseHeldBalls();
+    }
+  };
+
   function launchBonusBall() {
-    bonusBalls.push({ x: 360, y: 745, vx: (Math.random() < 0.5 ? -1 : 1) * 210, vy: -690, radius: 12 });
+    const bonusBall = { x: 360, y: 745, vx: (Math.random() < 0.5 ? -1 : 1) * 210, vy: -690, radius: 12 };
+    bonusBalls.push(bonusBall);
     bonusFlippersEnabled = true;
+    window.pinballBallHolders.notifyBallSpawn();
   }
 
   function distanceToSegment(px, py, ax, ay, bx, by) {
@@ -96,6 +155,7 @@
 
     const gravity = 660;
     bonusBalls.forEach((ball) => {
+      if (isHeldBall(ball)) return;
       ball.vy += gravity * dt;
       ball.x += ball.vx * dt;
       ball.y += ball.vy * dt;
@@ -135,6 +195,7 @@
           }
         }
       }
+      tryHoldBall(ball);
     });
 
     for (let i = bonusBalls.length - 1; i >= 0; i--) {
@@ -191,6 +252,22 @@
     ctx.restore();
   }
 
+  function drawBallHolder(holder) {
+    const occupied = Boolean(holder.ball);
+    ctx.save();
+    ctx.shadowColor = occupied ? "#51f6ed" : "#ff4fb8";
+    ctx.shadowBlur = occupied ? 22 : 12;
+    ctx.strokeStyle = occupied ? "#51f6ed" : "#ff4fb8";
+    ctx.fillStyle = occupied ? "rgba(81,246,237,.18)" : "rgba(255,79,184,.12)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.arc(holder.x, holder.y, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+    ctx.restore();
+    if (occupied) drawBonusBall(holder.ball);
+  }
+
   function drawBonusBall(ball) {
     const gradient = ctx.createRadialGradient(ball.x - 4, ball.y - 5, 1, ball.x, ball.y, ball.radius);
     gradient.addColorStop(0, "#fff");
@@ -236,6 +313,7 @@
       ctx.restore();
       bonusFlippers.forEach((flipper) => drawBonusFlipper(flipper, held[flipper.side]));
     }
+    ballHolders.forEach(drawBallHolder);
     bonusBalls.forEach(drawBonusBall);
     requestAnimationFrame(frame);
   }
