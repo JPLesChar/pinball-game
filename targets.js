@@ -62,6 +62,15 @@
     return ballHolders.some((holder) => holder.ball !== null);
   }
 
+  // Stored balls don't count as active balls for the lower-flipper bonus.
+  function hasUnheldBonusBall() {
+    return bonusBalls.some((ball) => !holderFor(ball));
+  }
+
+  function areBonusFlippersActive() {
+    return !gameOverMode && bonusFlippersEnabled && hasUnheldBonusBall();
+  }
+
   function clearFlipperInputs() {
     held.left = false;
     held.right = false;
@@ -143,7 +152,6 @@
     ball.y = holder.y;
     ball.vx = 0;
     ball.vy = 0;
-    // Keep the main flipper input and mechanisms available while a ball is stored.
     holdersLocked = ballHolders.every((candidate) => candidate.ball !== null);
     return true;
   }
@@ -182,7 +190,7 @@
       flipper.angle += (target - flipper.angle) * Math.min(1, dt * 30);
     });
 
-    const bonusFlippersActive = !flippersDisabled && bonusFlippersEnabled && bonusBalls.length > 0;
+    const bonusFlippersActive = areBonusFlippersActive();
     if (!bonusFlippersActive) bonusFlippersEnabled = false;
     bonusFlippers.forEach((flipper) => {
       const target = bonusFlippersActive && held[flipper.side] ? flipper.active : flipper.rest;
@@ -329,8 +337,7 @@
     update(dt, now);
     ctx.clearRect(0, 0, overlay.width, overlay.height);
     targets.forEach((target) => drawTarget(target, now));
-    if (!gameOverMode && bonusFlippersEnabled && bonusBalls.length > 0) {
-      // Cover the pink rail ends beneath the active lower flippers.
+    if (areBonusFlippersActive()) {
       ctx.save();
       ctx.fillStyle = "#241442";
       ctx.beginPath(); ctx.moveTo(168, 735); ctx.lineTo(228, 790); ctx.lineTo(219, 786); ctx.lineTo(164, 728); ctx.closePath(); ctx.fill();
