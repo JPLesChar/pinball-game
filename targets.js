@@ -88,6 +88,8 @@
       ball.y = holder.y + ball.radius + 3;
       ball.vx = holder.side === "left" ? -190 : 190;
       ball.vy = 260;
+      // Released locker balls must not get recaptured and retrigger multiball.
+      ball.canBeHeld = false;
       holder.ball = null;
     });
     holdersLocked = false;
@@ -103,13 +105,15 @@
         y: 720 - row * 22,
         vx: (column - 1.5) * 115 + (Math.random() - 0.5) * 70,
         vy: -620 - Math.random() * 150,
-        radius: 12
+        radius: 12,
+        // These are a single multiball wave, not new locker triggers.
+        canBeHeld: false
       });
     }
   }
 
   function releaseLockerMultiball() {
-    // Release the two stored balls and launch 12 more together after the hold delay.
+    // Release the two stored balls, then spawn exactly one 12-ball wave.
     releaseHeldBalls();
     spawnMultiball(12);
     bonusFlippersEnabled = true;
@@ -161,7 +165,9 @@
 
   function tryHoldBall(ball, now) {
     const existingHolder = holderFor(ball);
-    if (gameOverMode || holdersLocked || existingHolder) return Boolean(existingHolder);
+    if (gameOverMode || holdersLocked || existingHolder || ball.canBeHeld === false) {
+      return Boolean(existingHolder);
+    }
 
     const holder = ballHolders.find((candidate) => !candidate.ball &&
       Math.hypot(ball.x - candidate.x, ball.y - candidate.y) <= ball.radius + 20);
