@@ -47,6 +47,7 @@
   let bonusFlippersEnabled = false;
   let locked = false;
   let holdersLocked = false;
+  let bothHeldReleaseAt = null;
   let gameOverMode = false;
 
   gameContext.arc = function (x, y, radius, ...rest) {
@@ -56,10 +57,6 @@
 
   function holderFor(ball) {
     return ballHolders.find((holder) => holder.ball === ball);
-  }
-
-  function hasHeldBall() {
-    return ballHolders.some((holder) => holder.ball !== null);
   }
 
   // Stored balls don't count as active balls for the lower-flipper bonus.
@@ -94,6 +91,28 @@
       holder.ball = null;
     });
     holdersLocked = false;
+    bothHeldReleaseAt = null;
+  }
+
+  function spawnMultiball(count = 12) {
+    for (let i = 0; i < count; i++) {
+      const column = i % 4;
+      const row = Math.floor(i / 4);
+      bonusBalls.push({
+        x: 300 + column * 40 + (Math.random() - 0.5) * 12,
+        y: 720 - row * 22,
+        vx: (column - 1.5) * 115 + (Math.random() - 0.5) * 70,
+        vy: -620 - Math.random() * 150,
+        radius: 12
+      });
+    }
+  }
+
+  function releaseLockerMultiball() {
+    // Release the two stored balls and launch 12 more together after the hold delay.
+    releaseHeldBalls();
+    spawnMultiball(12);
+    bonusFlippersEnabled = true;
   }
 
   function clearBonusState() {
@@ -102,6 +121,7 @@
     bonusBalls.length = 0;
     bonusFlippersEnabled = false;
     holdersLocked = false;
+    bothHeldReleaseAt = null;
     locked = false;
     targets.forEach((target) => { target.hit = false; });
     clearFlipperInputs();
@@ -139,7 +159,7 @@
     }
   }, true);
 
-  function tryHoldBall(ball) {
+  function tryHoldBall(ball, now) {
     const existingHolder = holderFor(ball);
     if (gameOverMode || holdersLocked || existingHolder) return Boolean(existingHolder);
 
@@ -152,7 +172,11 @@
     ball.y = holder.y;
     ball.vx = 0;
     ball.vy = 0;
-    holdersLocked = ballHolders.every((candidate) => candidate.ball !== null);
+
+    if (ballHolders.every((candidate) => candidate.ball !== null)) {
+      holdersLocked = true;
+      bothHeldReleaseAt = now + 2000;
+    }
     return true;
   }
 
@@ -170,7 +194,6 @@
 
   function launchBonusBall() {
     if (gameOverMode) return;
-    if (ballHolders.every((holder) => holder.ball !== null)) releaseHeldBalls();
     bonusBalls.push({ x: 360, y: 745, vx: (Math.random() < 0.5 ? -1 : 1) * 210, vy: -690, radius: 12 });
     bonusFlippersEnabled = true;
   }
@@ -183,6 +206,10 @@
   }
 
   function update(dt, now) {
+    if (holdersLocked && bothHeldReleaseAt !== null && now >= bothHeldReleaseAt) {
+      releaseLockerMultiball();
+    }
+
     const flippersDisabled = gameOverMode;
     if (flippersDisabled) clearFlipperInputs();
     flippers.forEach((flipper) => {
@@ -191,7 +218,6 @@
     });
 
     const bonusFlippersActive = areBonusFlippersActive();
-    if (!bonusFlippersActive) bonusFlippersEnabled = false;
     bonusFlippers.forEach((flipper) => {
       const target = bonusFlippersActive && held[flipper.side] ? flipper.active : flipper.rest;
       flipper.angle += (target - flipper.angle) * Math.min(1, dt * 30);
@@ -255,12 +281,13 @@
           }
         }
       }
-      tryHoldBall(ball);
+      tryHoldBall(ball, now);
     });
 
     for (let i = bonusBalls.length - 1; i >= 0; i--) {
       if (bonusBalls[i].y > gameCanvas.height + bonusBalls[i].radius) bonusBalls.splice(i, 1);
     }
+    if (!hasUnheldBonusBall()) bonusFlippersEnabled = false;
   }
 
   function drawTarget(target, now) {
