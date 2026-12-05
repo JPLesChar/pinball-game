@@ -39,7 +39,7 @@
   let playerBall = null;
   let lastTime = 0;
   let pairFlashUntil = 0;
-  let bonusFlippersUntil = 0;
+  let bonusFlippersEnabled = false;
   let locked = false;
 
   gameContext.arc = function (x, y, radius, ...rest) {
@@ -50,7 +50,7 @@
 
   function launchBonusBall() {
     bonusBalls.push({ x: 360, y: 745, vx: (Math.random() < 0.5 ? -1 : 1) * 210, vy: -690, radius: 12 });
-    bonusFlippersUntil = performance.now() + 15000;
+    bonusFlippersEnabled = true;
   }
 
   function distanceToSegment(px, py, ax, ay, bx, by) {
@@ -66,7 +66,8 @@
       flipper.angle += (target - flipper.angle) * Math.min(1, dt * 30);
     });
 
-    const bonusFlippersActive = now < bonusFlippersUntil;
+    const bonusFlippersActive = bonusFlippersEnabled && bonusBalls.length > 0;
+    if (!bonusFlippersActive) bonusFlippersEnabled = false;
     bonusFlippers.forEach((flipper) => {
       const target = bonusFlippersActive && held[flipper.side] ? flipper.active : flipper.rest;
       flipper.angle += (target - flipper.angle) * Math.min(1, dt * 30);
@@ -213,10 +214,9 @@
     ctx.clearRect(0, 0, overlay.width, overlay.height);
     targets.forEach((target) => drawTarget(target, now));
 
-    const bonusFlippersActive = now < bonusFlippersUntil;
+    const bonusFlippersActive = bonusFlippersEnabled && bonusBalls.length > 0;
     if (bonusFlippersActive) {
-      // Cover the pink rail ends beneath the active lower flippers so they vanish
-      // while the bonus flippers are available.
+      // Cover the pink rail ends beneath the active lower flippers.
       ctx.save();
       ctx.fillStyle = "#241442";
       ctx.beginPath();
