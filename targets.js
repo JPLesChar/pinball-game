@@ -31,10 +31,17 @@
     { x: 276, y: 813, length: 126, side: "left", angle: -0.18, rest: -0.18, active: -0.88 },
     { x: 444, y: 813, length: 126, side: "right", angle: Math.PI + 0.18, rest: Math.PI + 0.18, active: Math.PI + 0.88 }
   ];
+  // These are the lower pink rail sections. They become player-controlled flippers
+  // for 15 seconds each time the bonus (second) ball is launched.
+  const bonusFlippers = [
+    { x: 228, y: 790, length: 85, side: "left", angle: -2.40, rest: -2.40, active: -1.55 },
+    { x: 492, y: 790, length: 85, side: "right", angle: -0.74, rest: -0.74, active: -1.59 }
+  ];
 
   let playerBall = null;
   let lastTime = 0;
   let pairFlashUntil = 0;
+  let bonusFlippersUntil = 0;
   let locked = false;
 
   gameContext.arc = function (x, y, radius, ...rest) {
@@ -45,6 +52,7 @@
 
   function launchBonusBall() {
     bonusBalls.push({ x: 360, y: 745, vx: (Math.random() < 0.5 ? -1 : 1) * 210, vy: -690, radius: 12 });
+    bonusFlippersUntil = performance.now() + 15000;
   }
 
   function distanceToSegment(px, py, ax, ay, bx, by) {
@@ -57,6 +65,12 @@
   function update(dt, now) {
     flippers.forEach((flipper) => {
       const target = held[flipper.side] ? flipper.active : flipper.rest;
+      flipper.angle += (target - flipper.angle) * Math.min(1, dt * 30);
+    });
+
+    const bonusFlippersActive = now < bonusFlippersUntil;
+    bonusFlippers.forEach((flipper) => {
+      const target = bonusFlippersActive && held[flipper.side] ? flipper.active : flipper.rest;
       flipper.angle += (target - flipper.angle) * Math.min(1, dt * 30);
     });
 
@@ -109,6 +123,19 @@
           ball.y -= 5;
         }
       }
+
+      if (bonusFlippersActive) {
+        for (const flipper of bonusFlippers) {
+          const endX = flipper.x + Math.cos(flipper.angle) * flipper.length;
+          const endY = flipper.y + Math.sin(flipper.angle) * flipper.length;
+          const distance = distanceToSegment(ball.x, ball.y, flipper.x, flipper.y, endX, endY);
+          if (distance < ball.radius + 9 && ball.vy > 0) {
+            ball.vy = held[flipper.side] ? -850 : -Math.max(260, Math.abs(ball.vy) * 0.72);
+            ball.vx += flipper.side === "left" ? 145 : -145;
+            ball.y -= 5;
+          }
+        }
+      }
     });
 
     for (let i = bonusBalls.length - 1; i >= 0; i--) {
@@ -138,6 +165,33 @@
     ctx.restore();
   }
 
+  function drawBonusFlipper(flipper, active) {
+    const endX = flipper.x + Math.cos(flipper.angle) * flipper.length;
+    const endY = flipper.y + Math.sin(flipper.angle) * flipper.length;
+    const color = active ? "#fff0a0" : "#ff4fb8";
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.strokeStyle = "rgba(7, 5, 21, .92)";
+    ctx.lineWidth = 23;
+    ctx.beginPath();
+    ctx.moveTo(flipper.x, flipper.y);
+    ctx.lineTo(endX, endY);
+    ctx.stroke();
+    ctx.strokeStyle = color;
+    ctx.shadowColor = active ? "#fff4b0" : "#ff4fb8";
+    ctx.shadowBlur = active ? 23 : 14;
+    ctx.lineWidth = 15;
+    ctx.beginPath();
+    ctx.moveTo(flipper.x, flipper.y);
+    ctx.lineTo(endX, endY);
+    ctx.stroke();
+    ctx.fillStyle = color;
+    ctx.beginPath();
+    ctx.arc(flipper.x, flipper.y, 10, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
   function drawBonusBall(ball) {
     const gradient = ctx.createRadialGradient(ball.x - 4, ball.y - 5, 1, ball.x, ball.y, ball.radius);
     gradient.addColorStop(0, "#fff");
@@ -160,6 +214,10 @@
     update(dt, now);
     ctx.clearRect(0, 0, overlay.width, overlay.height);
     targets.forEach((target) => drawTarget(target, now));
+    const bonusFlippersActive = now < bonusFlippersUntil;
+    if (bonusFlippersActive) {
+      bonusFlippers.forEach((flipper) => drawBonusFlipper(flipper, held[flipper.side]));
+    }
     bonusBalls.forEach(drawBonusBall);
     requestAnimationFrame(frame);
   }
