@@ -71,7 +71,8 @@
   }
 
   function tryHoldBall(ball) {
-    if (holdersLocked || holderFor(ball)) return Boolean(holderFor(ball));
+    const existingHolder = holderFor(ball);
+    if (holdersLocked || existingHolder) return Boolean(existingHolder);
 
     const holder = ballHolders.find((candidate) => !candidate.ball &&
       Math.hypot(ball.x - candidate.x, ball.y - candidate.y) <= ball.radius + 20);
@@ -82,7 +83,7 @@
     ball.y = holder.y;
     ball.vx = 0;
     ball.vy = 0;
-    if (ballHolders.every((candidate) => candidate.ball)) holdersLocked = true;
+    holdersLocked = ballHolders.every((candidate) => candidate.ball !== null);
     return true;
   }
 
@@ -96,20 +97,18 @@
     return true;
   }
 
-  // game.js calls these hooks so the main ball and overlay bonus balls share holders.
+  // game.js can use these hooks to let its main ball interact with the holders.
   window.pinballBallHolders = {
     isHeld: isHeldBall,
-    tryHold: tryHoldBall,
-    notifyBallSpawn() {
-      if (holdersLocked) releaseHeldBalls();
-    }
+    tryHold: tryHoldBall
   };
 
   function launchBonusBall() {
-    const bonusBall = { x: 360, y: 745, vx: (Math.random() < 0.5 ? -1 : 1) * 210, vy: -690, radius: 12 };
-    bonusBalls.push(bonusBall);
+    // Release the pair synchronously as soon as the next bonus ball is spawned.
+    // Check holder occupancy directly rather than relying on a separate lock flag.
+    if (ballHolders.every((holder) => holder.ball !== null)) releaseHeldBalls();
+    bonusBalls.push({ x: 360, y: 745, vx: (Math.random() < 0.5 ? -1 : 1) * 210, vy: -690, radius: 12 });
     bonusFlippersEnabled = true;
-    window.pinballBallHolders.notifyBallSpawn();
   }
 
   function distanceToSegment(px, py, ax, ay, bx, by) {
