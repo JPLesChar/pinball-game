@@ -11,11 +11,7 @@
   overlay.height = gameCanvas.height;
   overlay.setAttribute("aria-hidden", "true");
   Object.assign(overlay.style, {
-    position: "absolute",
-    inset: "0",
-    width: "100%",
-    height: "100%",
-    pointerEvents: "none"
+    position: "absolute", inset: "0", width: "100%", height: "100%", pointerEvents: "none"
   });
   table.insertBefore(overlay, table.querySelector(".table-message"));
 
@@ -54,7 +50,6 @@
   let gameOverMode = false;
 
   gameContext.arc = function (x, y, radius, ...rest) {
-    // The main ball is drawn at the fixed 12px canvas radius; trails are smaller.
     if (radius === 12) playerBall = { x, y, radius };
     return originalArc(x, y, radius, ...rest);
   };
@@ -62,6 +57,36 @@
   function holderFor(ball) {
     return ballHolders.find((holder) => holder.ball === ball);
   }
+
+  function hasHeldBall() {
+    return ballHolders.some((holder) => holder.ball !== null);
+  }
+
+  function clearFlipperInputs() {
+    held.left = false;
+    held.right = false;
+    ["ArrowLeft", "ArrowRight", "a", "d"].forEach((key) => {
+      document.dispatchEvent(new KeyboardEvent("keyup", { key, bubbles: true }));
+    });
+    flipperButtons.forEach((button) => {
+      button.classList.remove("pressed");
+      button.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
+    });
+  }
+
+  // Once a ball is stored, suppress game.js keyboard and pointer handlers too.
+  document.addEventListener("keydown", (event) => {
+    if (hasHeldBall() && ["ArrowLeft", "ArrowRight", "a", "d"].includes(event.key)) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, true);
+  document.addEventListener("pointerdown", (event) => {
+    if (hasHeldBall() && flipperButtons.some((button) => button === event.target || button.contains(event.target))) {
+      event.preventDefault();
+      event.stopImmediatePropagation();
+    }
+  }, true);
 
   function releaseHeldBalls() {
     ballHolders.forEach((holder) => {
@@ -84,8 +109,7 @@
     holdersLocked = false;
     locked = false;
     targets.forEach((target) => { target.hit = false; });
-    held.left = false;
-    held.right = false;
+    clearFlipperInputs();
     bonusFlippers.forEach((flipper) => { flipper.angle = flipper.rest; });
   }
 
@@ -93,16 +117,7 @@
     if (gameOverMode) return;
     gameOverMode = true;
     clearBonusState();
-
-    // Clear the main game's key state and release any pointer-held controls.
-    ["ArrowLeft", "ArrowRight", "a", "d"].forEach((key) => {
-      document.dispatchEvent(new KeyboardEvent("keyup", { key, bubbles: true }));
-    });
-    flipperButtons.forEach((button) => {
-      button.classList.remove("pressed");
-      button.disabled = true;
-      button.dispatchEvent(new PointerEvent("pointerup", { bubbles: true }));
-    });
+    flipperButtons.forEach((button) => { button.disabled = true; });
   }
 
   function resetForNewGame() {
@@ -121,7 +136,6 @@
     gameStateObserver.observe(messageTitle, { childList: true, characterData: true, subtree: true });
   }
 
-  // Do not allow keyboard flipper inputs to reactivate while the game-over screen is up.
   document.addEventListener("keydown", (event) => {
     if (!gameOverMode || event.code === "Space") return;
     if (["ArrowLeft", "ArrowRight", "a", "d"].includes(event.key)) {
@@ -143,6 +157,7 @@
     ball.y = holder.y;
     ball.vx = 0;
     ball.vy = 0;
+    clearFlipperInputs();
     holdersLocked = ballHolders.every((candidate) => candidate.ball !== null);
     return true;
   }
@@ -157,10 +172,7 @@
     return true;
   }
 
-  window.pinballBallHolders = {
-    isHeld: isHeldBall,
-    tryHold: tryHoldBall
-  };
+  window.pinballBallHolders = { isHeld: isHeldBall, tryHold: tryHoldBall };
 
   function launchBonusBall() {
     if (gameOverMode) return;
@@ -177,12 +189,14 @@
   }
 
   function update(dt, now) {
+    const flippersDisabled = hasHeldBall() || gameOverMode;
+    if (flippersDisabled) clearFlipperInputs();
     flippers.forEach((flipper) => {
-      const target = held[flipper.side] ? flipper.active : flipper.rest;
+      const target = !flippersDisabled && held[flipper.side] ? flipper.active : flipper.rest;
       flipper.angle += (target - flipper.angle) * Math.min(1, dt * 30);
     });
 
-    const bonusFlippersActive = !gameOverMode && bonusFlippersEnabled && bonusBalls.length > 0;
+    const bonusFlippersActive = !flippersDisabled && bonusFlippersEnabled && bonusBalls.length > 0;
     if (!bonusFlippersActive) bonusFlippersEnabled = false;
     bonusFlippers.forEach((flipper) => {
       const target = bonusFlippersActive && held[flipper.side] ? flipper.active : flipper.rest;
@@ -194,11 +208,8 @@
         if (target.hit) return;
         const nearestX = Math.max(target.x - target.width / 2, Math.min(playerBall.x, target.x + target.width / 2));
         const nearestY = Math.max(target.y - target.height / 2, Math.min(playerBall.y, target.y + target.height / 2));
-        if (Math.hypot(playerBall.x - nearestX, playerBall.y - nearestY) <= playerBall.radius) {
-          target.hit = true;
-        }
+        if (Math.hypot(playerBall.x - nearestX, playerBall.y - nearestY) <= playerBall.radius) target.hit = true;
       });
-
       if (targets.every((target) => target.hit)) {
         locked = true;
         pairFlashUntil = now + 650;
@@ -216,7 +227,6 @@
       ball.vy += gravity * dt;
       ball.x += ball.vx * dt;
       ball.y += ball.vy * dt;
-
       if (ball.x - ball.radius < 82) {
         ball.x = 82 + ball.radius;
         ball.vx = Math.abs(ball.vx) * 0.78;
@@ -229,24 +239,21 @@
         ball.vy = Math.abs(ball.vy) * 0.78;
       }
 
-      if (!gameOverMode) {
+      if (!flippersDisabled) {
         for (const flipper of flippers) {
           const endX = flipper.x + Math.cos(flipper.angle) * flipper.length;
           const endY = flipper.y + Math.sin(flipper.angle) * flipper.length;
-          const distance = distanceToSegment(ball.x, ball.y, flipper.x, flipper.y, endX, endY);
-          if (distance < ball.radius + 9 && ball.vy > 0) {
+          if (distanceToSegment(ball.x, ball.y, flipper.x, flipper.y, endX, endY) < ball.radius + 9 && ball.vy > 0) {
             ball.vy = held[flipper.side] ? -850 : -Math.max(260, Math.abs(ball.vy) * 0.72);
             ball.vx += flipper.side === "left" ? 110 : -110;
             ball.y -= 5;
           }
         }
-
         if (bonusFlippersActive) {
           for (const flipper of bonusFlippers) {
             const endX = flipper.x + Math.cos(flipper.angle) * flipper.length;
             const endY = flipper.y + Math.sin(flipper.angle) * flipper.length;
-            const distance = distanceToSegment(ball.x, ball.y, flipper.x, flipper.y, endX, endY);
-            if (distance < ball.radius + 9 && ball.vy > 0) {
+            if (distanceToSegment(ball.x, ball.y, flipper.x, flipper.y, endX, endY) < ball.radius + 9 && ball.vy > 0) {
               ball.vy = held[flipper.side] ? -850 : -Math.max(260, Math.abs(ball.vy) * 0.72);
               ball.vx += flipper.side === "left" ? 145 : -145;
               ball.y -= 5;
@@ -292,22 +299,14 @@
     ctx.lineCap = "round";
     ctx.strokeStyle = "rgba(7, 5, 21, .92)";
     ctx.lineWidth = 23;
-    ctx.beginPath();
-    ctx.moveTo(flipper.x, flipper.y);
-    ctx.lineTo(endX, endY);
-    ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(flipper.x, flipper.y); ctx.lineTo(endX, endY); ctx.stroke();
     ctx.strokeStyle = color;
     ctx.shadowColor = active ? "#fff4b0" : "#ff4fb8";
     ctx.shadowBlur = active ? 23 : 14;
     ctx.lineWidth = 15;
-    ctx.beginPath();
-    ctx.moveTo(flipper.x, flipper.y);
-    ctx.lineTo(endX, endY);
-    ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(flipper.x, flipper.y); ctx.lineTo(endX, endY); ctx.stroke();
     ctx.fillStyle = color;
-    ctx.beginPath();
-    ctx.arc(flipper.x, flipper.y, 10, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(flipper.x, flipper.y, 10, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 
@@ -319,10 +318,7 @@
     ctx.strokeStyle = occupied ? "#51f6ed" : "#ff4fb8";
     ctx.fillStyle = occupied ? "rgba(81,246,237,.18)" : "rgba(255,79,184,.12)";
     ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.arc(holder.x, holder.y, 22, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
+    ctx.beginPath(); ctx.arc(holder.x, holder.y, 22, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
     ctx.restore();
     if (occupied) drawBonusBall(holder.ball);
   }
@@ -336,9 +332,7 @@
     ctx.fillStyle = gradient;
     ctx.shadowColor = "#a7ffff";
     ctx.shadowBlur = 17;
-    ctx.beginPath();
-    ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.beginPath(); ctx.arc(ball.x, ball.y, ball.radius, 0, Math.PI * 2); ctx.fill();
     ctx.restore();
   }
 
@@ -349,26 +343,12 @@
     update(dt, now);
     ctx.clearRect(0, 0, overlay.width, overlay.height);
     targets.forEach((target) => drawTarget(target, now));
-
-    const bonusFlippersActive = !gameOverMode && bonusFlippersEnabled && bonusBalls.length > 0;
-    if (bonusFlippersActive) {
+    if (!gameOverMode && bonusFlippersEnabled && bonusBalls.length > 0) {
       // Cover the pink rail ends beneath the active lower flippers.
       ctx.save();
       ctx.fillStyle = "#241442";
-      ctx.beginPath();
-      ctx.moveTo(168, 735);
-      ctx.lineTo(228, 790);
-      ctx.lineTo(219, 786);
-      ctx.lineTo(164, 728);
-      ctx.closePath();
-      ctx.fill();
-      ctx.beginPath();
-      ctx.moveTo(552, 735);
-      ctx.lineTo(492, 790);
-      ctx.lineTo(501, 786);
-      ctx.lineTo(556, 728);
-      ctx.closePath();
-      ctx.fill();
+      ctx.beginPath(); ctx.moveTo(168, 735); ctx.lineTo(228, 790); ctx.lineTo(219, 786); ctx.lineTo(164, 728); ctx.closePath(); ctx.fill();
+      ctx.beginPath(); ctx.moveTo(552, 735); ctx.lineTo(492, 790); ctx.lineTo(501, 786); ctx.lineTo(556, 728); ctx.closePath(); ctx.fill();
       ctx.restore();
       bonusFlippers.forEach((flipper) => drawBonusFlipper(flipper, held[flipper.side]));
     }
@@ -378,7 +358,7 @@
   }
 
   document.addEventListener("keydown", (event) => {
-    if (event.repeat || gameOverMode) return;
+    if (event.repeat || gameOverMode || hasHeldBall()) return;
     if (event.key === "ArrowLeft" || event.key.toLowerCase() === "a") held.left = true;
     if (event.key === "ArrowRight" || event.key.toLowerCase() === "d") held.right = true;
   });
@@ -386,12 +366,12 @@
     if (event.key === "ArrowLeft" || event.key.toLowerCase() === "a") held.left = false;
     if (event.key === "ArrowRight" || event.key.toLowerCase() === "d") held.right = false;
   });
-  window.addEventListener("blur", () => { held.left = false; held.right = false; });
+  window.addEventListener("blur", clearFlipperInputs);
 
   ["left-flipper", "right-flipper"].forEach((id, index) => {
     const button = document.querySelector(`#${id}`);
     button?.addEventListener("pointerdown", () => {
-      if (!gameOverMode) held[index === 0 ? "left" : "right"] = true;
+      if (!gameOverMode && !hasHeldBall()) held[index === 0 ? "left" : "right"] = true;
     });
     ["pointerup", "pointercancel", "lostpointercapture"].forEach((type) => {
       button?.addEventListener(type, () => { held[index === 0 ? "left" : "right"] = false; });
